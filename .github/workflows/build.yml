@@ -1,0 +1,85 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ "**" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: 'stable'
+
+      - name: Generate Android platform files and clean tests
+        run: |
+          flutter create --platforms=android --project-name ai_video_studio .
+          rm -rf test
+
+      - name: Configure Android permissions and build settings
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          manifest = manifest_path.read_text(encoding="utf-8")
+
+          permissions = [
+              '<uses-permission android:name="android.permission.INTERNET" />',
+              '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
+              '<uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />',
+              '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />',
+              '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />',
+          ]
+          for perm in permissions:
+              if perm not in manifest:
+                  manifest = manifest.replace(
+                      "<application",
+                      f"{perm}\n    <application",
+                      1,
+                  )
+
+          if 'android:usesCleartextTraffic="true"' not in manifest:
+              manifest = manifest.replace(
+                  "<application",
+                  '<application android:usesCleartextTraffic="true"',
+                  1,
+              )
+
+          manifest_path.write_text(manifest, encoding="utf-8")
+
+          app_gradle = Path("android/app/build.gradle")
+          if app_gradle.exists():
+              text = app_gradle.read_text(encoding="utf-8")
+              if "namespace" not in text:
+                  text = text.replace(
+                      "android {",
+                      'android {\n    namespace "com.example.ai_video_studio"',
+                      1,
+                  )
+              app_gradle.write_text(text, encoding="utf-8")
+          EOF
+
+      - name: Install dependencies and build APK
+        run: |
+          flutter pub get
+          flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk

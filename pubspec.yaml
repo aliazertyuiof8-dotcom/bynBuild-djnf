@@ -1,0 +1,18 @@
+name: ai_video_studio
+description: AI video generation from prompt, duration, and image animation.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  image_picker: ^1.1.2
+  path_provider: ^2.1.4
+  permission_handler: ^11.3.1
+
+flutter:
+  uses-material-design: true
